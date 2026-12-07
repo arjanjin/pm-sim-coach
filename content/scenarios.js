@@ -94,7 +94,8 @@ const hipps = {
   ],
 };
 
-const scenarios = { 'S5-HIPPS': hipps };
+const BU = require('./scenarios-bu');
+const scenarios = Object.fromEntries([BU.solar, BU.biogas, BU.water, BU.cems, hipps].map(s => [s.id, s]));
 
 // Deterministic shuffle per session so option letters can't be shared between students.
 function seededOrder(seed, n) {

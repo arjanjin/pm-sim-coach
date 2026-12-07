@@ -32,11 +32,21 @@ async function t(name, fn) { await fn(); passed++; console.log('  ✓', name); }
   server = app.listen(0); base = `http://127.0.0.1:${server.address().port}`;
   const admin = client(), a = client(), b = client(), anon = client();
 
-  await t('content: best path sums to 12 per criterion', () => {
-    const sc = S.scenarios['S5-HIPPS'];
-    const best = sc.rounds.map(r => r.options.find(o => o.best).id);
-    const s = S.score(sc, best);
-    assert.deepStrictEqual([s.c1, s.c2, s.c3, s.c4, s.c5, s.total], [12, 12, 12, 12, 12, 60]);
+  await t('content: every scenario has one best option per round and the best path sums to 12 per criterion', () => {
+    assert.strictEqual(Object.keys(S.scenarios).length, 5);
+    const allIds = new Set();
+    for (const sc of Object.values(S.scenarios)) {
+      sc.rounds.forEach((r, i) => {
+        assert.strictEqual(r.options.filter(o => o.best).length, 1, `${sc.id} round ${i + 1}`);
+        r.options.forEach(o => { assert.ok(!allIds.has(o.id), `duplicate ${o.id}`); allIds.add(o.id); assert.ok(o.reaction, o.id); if (!o.best) assert.ok(o.ka, `${o.id} needs ka`); });
+      });
+      const s = S.score(sc, sc.rounds.map(r => r.options.find(o => o.best).id));
+      assert.deepStrictEqual([s.c1, s.c2, s.c3, s.c4, s.c5, s.total], [12, 12, 12, 12, 12, 60], sc.id);
+      for (const r of sc.rounds) for (const o of r.options) if (!o.best) {
+        const choices = sc.rounds.map(rr => rr === r ? o.id : rr.options.find(b => b.best).id);
+        assert.ok(S.score(sc, choices).total < 60, `${o.id} should score below best`);
+      }
+    }
     for (const u of U.units) { assert.strictEqual(u.questions.length, 4, u.id); u.questions.forEach(q => assert.ok(q.answer < q.options.length, u.id)); }
   });
 
