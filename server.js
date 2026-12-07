@@ -70,7 +70,7 @@ app.get('/api/units', auth.requireStudent, (req, res) => {
 app.get('/api/units/:id', auth.requireStudent, (req, res) => {
   const u = U.byId[req.params.id];
   if (!u) return res.status(404).json({ error: 'ไม่พบ unit' });
-  res.json(U.publicUnit(u));
+  res.json(U.publicUnit(u, req.studentId));
 });
 
 app.post('/api/units/:id/submit', auth.requireStudent, (req, res) => {

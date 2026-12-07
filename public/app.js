@@ -94,7 +94,7 @@ async function viewUnit(id) {
       <div class="q" id="q${q.index}">
         <div class="qtag">${q.kind === 'apply' ? 'Apply' : `Retrieval ${q.index + 1}`}</div>
         <p><b>${esc(q.q)}</b></p>
-        ${q.options.map((o, i) => `<label class="opt" id="q${q.index}o${i}"><input type="radio" name="q${q.index}" value="${i}"> <span>${esc(o)}</span></label>`).join('')}
+        ${q.options.map(o => `<label class="opt" id="q${q.index}o${o.i}"><input type="radio" name="q${q.index}" value="${o.i}"> <span>${esc(o.text)}</span></label>`).join('')}
         <div class="explain" hidden></div>
       </div>`).join('')}
       <p class="err" id="err"></p>

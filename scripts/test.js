@@ -50,6 +50,27 @@ async function t(name, fn) { await fn(); passed++; console.log('  ✓', name); }
     for (const u of U.units) { assert.strictEqual(u.questions.length, 4, u.id); u.questions.forEach(q => assert.ok(q.answer < q.options.length, u.id)); }
   });
 
+  await t('answers are not guessable by length: options balanced, correct rarely the longest', () => {
+    let items = 0, longest = 0;
+    const check = (label, texts, correct) => {
+      items++;
+      const L = texts.map(x => [...x].length);
+      if (L[correct] === Math.max(...L) && L.filter(v => v === L[correct]).length === 1) longest++;
+      if (Math.min(...L) >= 20) assert.ok(Math.max(...L) / Math.min(...L) <= 1.6, `${label} lengths ${L}`);
+    };
+    for (const sc of Object.values(S.scenarios)) sc.rounds.forEach((r, i) =>
+      check(`${sc.id} R${i + 1}`, r.options.map(o => o.text), r.options.findIndex(o => o.best)));
+    for (const u of U.units) u.questions.forEach((q, i) => check(`${u.id} Q${i + 1}`, q.options, q.answer));
+    assert.ok(longest / items <= 0.3, `correct option is the longest in ${longest}/${items}`);
+  });
+
+  await t('micro options are shuffled per student', () => {
+    const a1 = U.publicUnit(U.byId['W5-1'], '65010001').questions.map(q => q.options.map(o => o.i).join(''));
+    const a2 = U.publicUnit(U.byId['W5-1'], '65010002').questions.map(q => q.options.map(o => o.i).join(''));
+    assert.notDeepStrictEqual(a1, a2);
+    assert.ok(a1.some(x => x[0] !== '0'));
+  });
+
   await t('admin login rejects wrong password, accepts right one', async () => {
     assert.strictEqual((await admin('POST', '/api/admin/login', { password: 'x' })).status, 401);
     assert.strictEqual((await admin('POST', '/api/admin/login', { password: 'admin-test-pw' })).status, 200);
@@ -115,19 +136,19 @@ async function t(name, fn) { await fn(); passed++; console.log('  ✓', name); }
 
   await t('role play: cannot answer a round twice, skip ahead, or use a fake option', async () => {
     const sc = S.scenarios['S5-HIPPS'];
-    const r0 = await a('POST', `/api/rp/${sid}/choose`, { round: 0, optionId: 'r1b' });
+    const r0 = await a('POST', `/api/rp/${sid}/choose`, { round: 0, optionId: 'h1c' });
     assert.strictEqual(r0.status, 200);
-    assert.strictEqual((await a('POST', `/api/rp/${sid}/choose`, { round: 0, optionId: 'r1a' })).status, 409);
-    assert.strictEqual((await a('POST', `/api/rp/${sid}/choose`, { round: 3, optionId: 'r4a' })).status, 409);
-    assert.strictEqual((await a('POST', `/api/rp/${sid}/choose`, { round: 1, optionId: 'r1a' })).status, 400);
+    assert.strictEqual((await a('POST', `/api/rp/${sid}/choose`, { round: 0, optionId: 'h1a' })).status, 409);
+    assert.strictEqual((await a('POST', `/api/rp/${sid}/choose`, { round: 3, optionId: 'h4a' })).status, 409);
+    assert.strictEqual((await a('POST', `/api/rp/${sid}/choose`, { round: 1, optionId: 'h1a' })).status, 400);
     for (let r = 1; r < sc.rounds.length; r++) {
       const best = sc.rounds[r].options.find(o => o.best).id;
       assert.strictEqual((await a('POST', `/api/rp/${sid}/choose`, { round: r, optionId: best })).status, 200);
     }
     const st = await a('GET', `/api/rp/${sid}`);
     assert.strictEqual(st.data.done, true);
-    assert.strictEqual(st.data.result.c1, 8); // lost 4 in round 1
-    assert.strictEqual((await a('POST', `/api/rp/${sid}/choose`, { round: 6, optionId: 'r6a' })).status, 409);
+    assert.strictEqual(st.data.result.c1, 10); // lost 2 in round 1
+    assert.strictEqual((await a('POST', `/api/rp/${sid}/choose`, { round: 6, optionId: 'h6a' })).status, 409);
   });
 
   await t('another student cannot see or play someone else\'s session', async () => {
@@ -136,12 +157,12 @@ async function t(name, fn) { await fn(); passed++; console.log('  ✓', name); }
     const rp = await admin('POST', '/api/admin/students/65010002/reset-pin', {});
     await b('POST', '/api/login', { studentId: '65010002', pin: rp.data.pin });
     assert.strictEqual((await b('GET', `/api/rp/${sid}`)).status, 404);
-    assert.strictEqual((await b('POST', `/api/rp/${sid}/choose`, { round: 0, optionId: 'r1a' })).status, 404);
+    assert.strictEqual((await b('POST', `/api/rp/${sid}/choose`, { round: 0, optionId: 'h1a' })).status, 404);
   });
 
   await t('penalties: safety shortcut zeroes C5; evasion twice costs C4', () => {
     const sc = S.scenarios['S5-HIPPS'];
-    const s = S.score(sc, ['r1a', 'r2d', 'r3c', 'r4c', 'r5b', 'r6a']);
+    const s = S.score(sc, ['h1a', 'h2a', 'h3b', 'h4c', 'h5d', 'h6a']);
     assert.strictEqual(s.c5, 0);
     assert.ok(s.penalties.some(p => p.startsWith('C4')));
   });
